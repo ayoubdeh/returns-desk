@@ -6,6 +6,8 @@ Returns Desk is a Forge app for Jira and Jira Service Management. It reads a cus
 
 Built for Codegeist 2026, in the *Apps for Business Teams* category.
 
+**Demo video (3:39):** https://youtu.be/0qu2GXQVoEc
+
 ## The problem
 
 We run Wurket, an online marketplace for beauty and health products in Morocco. Customers ask for returns in French, Arabic, Darija or English, usually by message, and usually with half the facts missing. To answer each one, an agent has to:
