@@ -1,0 +1,238 @@
+modules:
+  rovo:agent:
+    - key: returns-desk-agent
+      name: Returns Desk
+      description: Triages return and refund requests in Jira tickets against your store's return policy, and drafts replies in the customer's language (English, French, Arabic).
+      icon: resource:icons;returns.svg
+      prompt: resource:agent;prompt.txt
+      conversationStarters:
+        - Triage the return request in this ticket
+        - Draft a reply to this customer in their language
+        - Which return requests have a window ending soon?
+        - Can customers return opened skincare?
+      actions:
+        - get-return-policy
+        - get-return-case
+        - save-return-facts
+        - record-return-decision
+        - list-return-cases
+
+  rovo:mcp:
+    - key: returns-desk-mcp
+      name: Returns Desk
+      tools:
+        - get-return-policy
+        - get-return-case
+        - save-return-facts
+        - record-return-decision
+        - list-return-cases
+
+  action:
+    - key: get-return-policy
+      name: Get return policy
+      function: getReturnPolicy
+      actionVerb: GET
+      description: Returns the store's return policy (return windows, hygiene rules per product category, fees, escalation threshold) and the exact policy clauses to quote.
+      inputs:
+        topic:
+          title: Topic
+          type: string
+          required: false
+          description: Optional topic the user asked about, for example "opened skincare" or "refund of delivery fee".
+    - key: get-return-case
+      name: Get return case
+      function: getReturnCase
+      actionVerb: GET
+      description: Reads a Jira ticket that contains a return or refund request, together with the saved return facts and the policy engine's verdict, checks, refund calculation and a template reply. Use this first for any ticket.
+      inputs:
+        issueKey:
+          title: Ticket key
+          type: string
+          required: false
+          description: The Jira issue key, for example SUP-12. Leave empty when the user is viewing the ticket.
+    - key: save-return-facts
+      name: Save return facts
+      function: saveReturnFacts
+      actionVerb: UPDATE
+      description: Saves facts extracted from the customer's message onto the ticket, re-runs the policy check and returns the new verdict. Only pass facts the customer actually stated.
+      inputs:
+        issueKey:
+          title: Ticket key
+          type: string
+          required: false
+          description: The Jira issue key, for example SUP-12. Leave empty when the user is viewing the ticket.
+        orderRef:
+          title: Order reference
+          type: string
+          required: false
+          description: The customer's order number.
+        deliveredOn:
+          title: Delivery date
+          type: string
+          required: false
+          description: Date the customer received the order, formatted YYYY-MM-DD.
+        category:
+          title: Product category
+          type: string
+          required: false
+          description: Product category, using one of the category names in the return policy (for example Skincare, Makeup, Fragrance, Hair care, Health & supplements, Beauty devices, Accessories).
+        reason:
+          title: Return reason
+          type: string
+          required: false
+          description: "One of: changed_mind, wrong_size, damaged, defective, wrong_item, not_as_described, expired."
+        condition:
+          title: Item condition
+          type: string
+          required: false
+          description: "sealed if the customer says the product is unopened, opened if it was opened or used."
+        itemPrice:
+          title: Item price
+          type: number
+          required: false
+          description: Price paid for one unit, in the store's currency, without the delivery fee.
+        quantity:
+          title: Quantity
+          type: integer
+          required: false
+          description: Number of units being returned.
+        customerName:
+          title: Customer first name
+          type: string
+          required: false
+          description: The customer's first name, for the greeting.
+        customerLanguage:
+          title: Customer language
+          type: string
+          required: false
+          description: "Language to reply in: en, fr or ar."
+    - key: record-return-decision
+      name: Record return decision
+      function: recordReturnDecision
+      actionVerb: UPDATE
+      description: Records the support team's decision on a return ticket. Adds a label, and saves an internal note with the policy reasoning and the reply draft for a human to review and send. Use only when the user asks to record or apply a decision.
+      inputs:
+        issueKey:
+          title: Ticket key
+          type: string
+          required: false
+          description: The Jira issue key, for example SUP-12. Leave empty when the user is viewing the ticket.
+        decision:
+          title: Decision
+          type: string
+          required: true
+          description: "One of: approve, reject, request_info, escalate."
+        replyText:
+          title: Reply draft
+          type: string
+          required: false
+          description: The reply to the customer, in the customer's language. If empty, the template reply is used.
+        note:
+          title: Internal note
+          type: string
+          required: false
+          description: Optional note for the team, for example why a decision overrides the policy.
+    - key: list-return-cases
+      name: List return cases
+      function: listReturnCases
+      actionVerb: GET
+      description: Lists return tickets that have been triaged, with verdict, refund amount and days left in the return window, soonest deadline first. By default only cases without a recorded decision.
+      inputs:
+        verdict:
+          title: Verdict filter
+          type: string
+          required: false
+          description: "Optional: APPROVE, REJECT, NEED_INFO or ESCALATE."
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: Optional Jira project key to limit the list.
+        includeDecided:
+          title: Include decided cases
+          type: boolean
+          required: false
+          description: Set to true to also include cases that already have a decision.
+
+  jira:issuePanel:
+    - key: returns-desk-panel
+      resource: panel
+      resolver:
+        function: resolver
+      render: native
+      title: Returns Desk
+      icon: resource:icons;returns.svg
+
+  jira:projectPage:
+    - key: returns-desk-queue
+      resource: queue
+      resolver:
+        function: resolver
+      render: native
+      title: Returns queue
+
+  jira:adminPage:
+    - key: returns-desk-admin
+      resource: admin
+      resolver:
+        function: resolver
+      render: native
+      title: Returns Desk policy
+
+  jira:entityProperty:
+    - key: returns-desk-index
+      entityType: issue
+      propertyKey: returnsDeskCase
+      values:
+        - path: verdict
+          type: string
+          searchAlias: returnVerdict
+        - path: decisionStatus
+          type: string
+          searchAlias: returnDecision
+        - path: windowEndsOn
+          type: date
+          searchAlias: returnWindowEnds
+        - path: refundTotal
+          type: number
+          searchAlias: returnRefund
+
+  function:
+    - key: resolver
+      handler: app.handler
+    - key: getReturnPolicy
+      handler: app.getReturnPolicy
+    - key: getReturnCase
+      handler: app.getReturnCase
+    - key: saveReturnFacts
+      handler: app.saveReturnFacts
+    - key: recordReturnDecision
+      handler: app.recordReturnDecision
+    - key: listReturnCases
+      handler: app.listReturnCases
+
+resources:
+  - key: panel
+    path: src/frontend/panel.jsx
+  - key: queue
+    path: src/frontend/queue.jsx
+  - key: admin
+    path: src/frontend/admin.jsx
+  - key: agent
+    path: resource/agent
+  - key: icons
+    path: resource/icons
+
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+    - storage:app
+
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/ca8d6c95-9faa-40d4-af3f-3a9d4ea826aa
